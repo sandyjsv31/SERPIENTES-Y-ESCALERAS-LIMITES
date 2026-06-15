@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Didáctico: Serpientes y Escaleras - Límites</title>
+    
+    <!-- Tipografía Premium -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&family=Roboto+Slab:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                        serif: ['Roboto Slab', 'serif'],
+                    },
+                    colors: {
+                        brand: {
+                            blue: '#2563eb',
+                            light: '#eff6ff',
+                            dark: '#1e3a8a',
+                            accent: '#f59e0b',
+                            ladder: '#10b981',
+                            snake: '#ef4444'
+                        }
+                    },
+                    boxShadow: {
+                        'soft': '0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01)',
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- MathJax para Fórmulas Matemáticas -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <!-- Phosphor Icons para iconografía limpia -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        body {
+            background-color: #eef2ff;
+            background-image: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%);
+            color: #334155;
+            overflow-x: hidden;
+        }
+
+        /* Estilos del Tablero */
+        .board-wrapper {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+            border: 1px solid #e2e8f0;
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 8px;
+            position: relative;
+        }
+
+        .board-cell {
+            aspect-ratio: 1;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 800;
+            font-size: 1.1rem;
+            position: relative;
+            box-shadow: inset 0 -3px 0 rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+            z-index: 10;
+        }
+
+        /* Colores alternos para el camino */
+        .cell-even { background-color: #f1f5f9; color: #64748b; }
+        .cell-odd { background-color: #e2e8f0; color: #475569; }
+        
+        .board-cell:hover {
+            transform: translateY(-2px);
+            z-index: 20;
+        }
+
+        /* Celdas Especiales */
+        .cell-ladder {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            border: 2px solid #34d399;
+            box-shadow: inset 0 -4px 0 #047857, 0 4px 10px rgba(16, 185, 129, 0.4);
+        }
+        .cell-snake {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: #ffffff;
+            border: 2px solid #f87171;
+            box-shadow: inset 0 -4px 0 #b91c1c, 0 4px 10px rgba(239, 68, 68, 0.4);
+        }
+
+        .cell-indicator {
+            position: absolute;
+            bottom: 2px;
+            font-size: 0.65rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -0.5px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+
+        .icon-special {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            font-size: 1.8rem;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+            z-index: 15;
+        }
+
+        /* Fichas de los Jugadores */
+        .player-token {
+            position: absolute;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1rem;
+            z-index: 50;
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3), inset 0 -3px 0 rgba(0,0,0,0.2);
+        }
+        
+        .player-1 { background: linear-gradient(135deg, #3b82f6, #1d4ed8); } /* Azul */
+        .player-2 { background: linear-gradient(135deg, #f59e0b, #b45309); } /* Naranja */
+        .player-3 { background: linear-gradient(135deg, #10b981, #047857); } /* Verde */
+
+        /* Dado animado */
+        .dice-container {
+            perspective: 1000px;
+        }
+        .dice {
+            transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .dice.rolling {
+            animation: roll 0.6s linear infinite;
+        }
+        @keyframes roll {
+            0% { transform: rotateX(0deg) rotateY(0deg); }
+            100% { transform: rotateX(360deg) rotateY(360deg); }
+        }
+
+        /* Botón 3D */
+        .btn-3d {
+            transition: all 0.1s;
+            box-shadow: 0 6px 0 #312e81;
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #312e81;
+        }
+        .btn-3d:disabled {
+            background-image: none;
+            background-color: #cbd5e1;
+            box-shadow: 0 6px 0 #94a3b8;
+            cursor: not-allowed;
+            transform: translateY(0);
+        }
+
+        /* Modal Background */
+        .modal-overlay {
+            background-color: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(4px);
+        }
+
+        /* Opciones de respuesta */
+        .answer-option {
+            transition: all 0.2s;
+            border: 2px solid transparent;
+        }
+        .answer-option:hover {
+            border-color: #2563eb;
+            background-color: #eff6ff;
+            transform: translateX(5px);
+        }
+
+        /* Toast notifications */
+        .toast-popup {
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            transform: translateY(-150%);
+            opacity: 0;
+        }
+        .toast-popup.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen py-8 px-4 sm:px-6 lg:px-8 flex flex-col items-center">
+
+    <!-- Header Educativo -->
+    <header class="w-full max-w-5xl mb-8">
+        <div class="text-center mb-10">
+            <h1 class="font-serif text-4xl md:text-5xl font-bold text-slate-800 mb-3 uppercase tracking-wider drop-shadow-sm">
+                LÍMITES ALGEBRAICOS Y EXPONENCIALES
+            </h1>
+            <div class="inline-flex items-center bg-blue-100 text-blue-800 px-4 py-1.5 rounded-full font-bold text-sm shadow-sm">
+                <i class="ph-bold ph-game-controller mr-2 text-lg"></i>
+                Juego Evaluativo Grupal - Unidad V
+            </div>
+        </div>
+
+        <!-- Tarjetas de Instrucción -->
+        <div class="grid md:grid-cols-2 gap-6">
+            <!-- Reglas Básicas -->
+            <div class="bg-gradient-to-br from-blue-50 to-indigo-100 p-6 rounded-3xl shadow-lg border border-indigo-200 transform transition hover:-translate-y-1">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="bg-indigo-600 p-2 rounded-xl text-white shadow-md">
+                        <i class="ph-fill ph-list-numbers text-2xl"></i>
+                    </div>
+                    <h2 class="font-bold text-xl text-indigo-950">Reglas de Evaluación</h2>
+                </div>
+                <ul class="space-y-3 text-indigo-900/80">
+                    <li class="flex items-start">
+                        <i class="ph-fill ph-ladder text-emerald-600 mt-1 mr-2 text-lg"></i>
+                        <span><strong>Escaleras (Impulso):</strong> Resuelve el límite matemático correctamente para subir. Si fallas, pierdes la oportunidad.</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="ph-fill ph-asterisk text-red-600 mt-1 mr-2 text-lg"></i>
+                        <span><strong>Serpientes (Peligro):</strong> Si caes, debes resolver un reto. Un cálculo correcto evita la caída; un error te hace retroceder.</span>
+                    </li>
+                    <li class="flex items-start">
+                        <i class="ph-fill ph-users text-blue-600 mt-1 mr-2 text-lg"></i>
+                        <span><strong>Multijugador (3 Equipos):</strong> Lancen por turnos. 40pts Participación | 40pts Retos | 20pts Bitácora.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Co-Piloto IA -->
+            <div class="bg-gradient-to-br from-fuchsia-50 to-purple-100 p-6 rounded-3xl shadow-lg border border-purple-200 transform transition hover:-translate-y-1">
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="bg-purple-600 p-2 rounded-xl text-white shadow-md">
+                        <i class="ph-fill ph-robot text-2xl"></i>
+                    </div>
+                    <h2 class="font-bold text-xl text-purple-950">Uso de Inteligencia Artificial</h2>
+                </div>
+                <p class="text-purple-900/80 mb-4 leading-relaxed">
+                    Tienen permitido consultar plataformas de IA (ChatGPT, Gemini) durante su turno para resolver conceptos que no comprendan. 
+                </p>
+                <div class="bg-white/60 border border-purple-300 p-3 rounded-xl flex items-start shadow-inner">
+                    <i class="ph-fill ph-warning text-purple-600 text-xl mr-3 mt-0.5"></i>
+                    <p class="text-sm text-purple-900">
+                        <strong>Condición Crítica:</strong> Deben verificar matemáticamente que la respuesta de la IA cumpla con los teoremas del documento <em>"LIMITES.pdf"</em>. Las IAs cometen errores de álgebra.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Tablero de Control -->
+    <div class="w-full max-w-5xl bg-slate-800 text-white p-6 rounded-3xl shadow-2xl border border-slate-700 mb-8 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden">
+        <!-- Decoración de fondo del panel -->
+        <div class="absolute -top-10 -right-10 w-40 h-40 bg-blue-500 rounded-full mix-blend-screen filter blur-3xl opacity-20"></div>
+        <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-purple-500 rounded-full mix-blend-screen filter blur-3xl opacity-20"></div>
+        
+        <!-- Stats -->
+        <div class="flex space-x-8 relative z-10">
+            <div>
+                <p id="turn-indicator" class="text-blue-400 text-sm font-bold uppercase tracking-wide">Turno: Jugador 1</p>
+                <div class="flex items-end space-x-2 mt-1">
+                    <i id="current-player-icon" class="ph-fill ph-map-pin text-blue-400 text-3xl drop-shadow-md"></i>
+                    <span class="text-4xl font-bold text-white leading-none" id="position-display">1</span>
+                    <span class="text-slate-500 font-bold mb-1">/ 50</span>
+                </div>
+            </div>
+            
+            <div class="w-px bg-slate-600"></div>
+            
+            <div class="dice-container flex items-center space-x-4">
+                <div class="bg-slate-700 w-16 h-16 rounded-2xl flex justify-center items-center text-3xl font-bold text-white shadow-inner border border-slate-600 dice" id="dice-element">
+                    🎲
+                </div>
+            </div>
+        </div>
+
+        <!-- Acción -->
+        <button id="btn-roll" onclick="rollDice()" class="btn-3d bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-xl py-4 px-8 rounded-2xl w-full md:w-auto flex items-center justify-center space-x-3 shadow-lg shadow-blue-900/50 relative z-10">
+            <i class="ph-bold ph-play-circle text-2xl"></i>
+            <span>Lanzar Dado</span>
+        </button>
+    </div>
+
+    <!-- Área de Juego (El Tablero) -->
+    <div class="w-full max-w-4xl relative mb-12">
+        <div class="board-wrapper">
+            <div class="game-grid" id="board-grid">
+                <!-- Generado por JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Guía del Profesor (Acordeón) -->
+    <div class="w-full max-w-4xl bg-white rounded-2xl shadow-card border border-slate-100 mb-12 overflow-hidden">
+        <button onclick="toggleGuide()" class="w-full px-6 py-5 flex justify-between items-center bg-slate-50 hover:bg-slate-100 transition focus:outline-none">
+            <div class="flex items-center space-x-3 text-slate-700">
+                <i class="ph-fill ph-graduation-cap text-2xl text-brand-blue"></i>
+                <h2 class="font-bold text-lg">Guía de Soluciones para el Docente</h2>
+            </div>
+            <i id="guide-icon" class="ph-bold ph-caret-down text-slate-400 transition-transform"></i>
+        </button>
+        
+        <div id="guide-content" class="hidden p-6 bg-white border-t border-slate-100 space-y-4 text-sm text-slate-600">
+            <!-- Escaleras -->
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 05</span>
+                <p><strong>Respuesta B (Análisis):</strong> Ante expresiones desarrolladas, la regla principal del PDF es factorizar el numerador y denominador para simplificar los factores que provocan el 0/0.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 08</span>
+                <p><strong>Respuesta A (Práctica):</strong> Factorizando trinómio y diferencia de cuadrados: $(x-3)(x-4) / (x+3)(x-3)$. Simplificando da $-1/6$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 13</span>
+                <p><strong>Respuesta A (Práctica):</strong> Racionalizando el numerador multiplicando por su conjugado $(\sqrt{x+4}+3)$, logramos simplificar el $(x-5)$ que causa la indeterminación, resultando en $1/6$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 18</span>
+                <p><strong>Respuesta C (Práctica):</strong> $\infty/\infty$. El grado mayor está en el denominador ($x^3$). Al dividir toda la expresión, el numerador queda en 0 y el denominador en 7. $0/7 = 0$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 21</span>
+                <p><strong>Respuesta A (Práctica):</strong> Se debe desarrollar el producto notable $(x-1)^3$. Tras simplificar el $-1$ con el $+1$ resultante y factorizar $x-2$, evaluamos obteniendo 3.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 28</span>
+                <p><strong>Respuesta B (Práctica):</strong> Aplicando $u^6 = 1+x$, las raíces se eliminan. Queda $(u^3-1)/(u^2-1)$. Factorizando y simplificando $u-1$, el límite da $3/2$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 33</span>
+                <p><strong>Respuesta B (Práctica):</strong> Para usar la definición del número $e$, el exponente debe ser el inverso exacto del término. Se reordena como $[(1+3x)^{1/3x}]^3$, resultando en $e^3$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                <span class="font-bold text-emerald-700 min-w-[75px]">Casilla 38</span>
+                <p><strong>Respuesta A (Práctica):</strong> Reordenando el exponente $[(1+8x)^{1/8x}]^{8/4}$ obtenemos la forma del número $e$ elevado a la $8/4$, que es $e^2$.</p>
+            </div>
+
+            <!-- Serpientes -->
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100 mt-6">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 12</span>
+                <p><strong>Respuesta B (Error):</strong> Falla común al desarrollar el binomio $(1+x)^2$. La IA omitió el término $2x$. Al factorizar y simplificar correctamente, el límite tiende a 2.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 16</span>
+                <p><strong>Respuesta B (Error):</strong> Falso que no se pueda simplificar. Multiplicando y dividiendo por el conjugado $(1+\sqrt{x})$, eliminamos la raíz y el límite es 2.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 24</span>
+                <p><strong>Respuesta A (Reflexión):</strong> El artificio matemático busca forzar fracciones del tipo $k/\infty$, dado que por axioma toda constante dividida entre infinito tiende a cero.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 35</span>
+                <p><strong>Respuesta B (Análisis):</strong> La $x$ ingresa como $x^1$ al binomio elevado a la 5ta potencia, absorbiendo $x^5$ del divisor común $x^8$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 39</span>
+                <p><strong>Respuesta B (Error):</strong> Error conceptual. El grado del numerador con la raíz cúbica es $x^{2/3}$, que es menor al $x^1$ del denominador. Por lo tanto, tiende a cero.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 42</span>
+                <p><strong>Respuesta B (Error):</strong> Es una indeterminación $\infty - \infty$. Restar infinitos directamente es un error conceptual; se debe aplicar racionalización multiplicando por su conjugado.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 47</span>
+                <p><strong>Respuesta B (Error):</strong> $\infty - \infty$ es indeterminado. Se resuelve con el MCM $(x+1)(x-1)$ y sumando fracciones algebraicamente hasta obtener $1/2$.</p>
+            </div>
+            <div class="flex items-start space-x-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                <span class="font-bold text-red-700 min-w-[75px]">Casilla 49</span>
+                <p><strong>Respuesta A (Análisis):</strong> Al extraer el 2 del exponente $2/x$, generamos la estructura fundamental del número $e$, es decir: $[(1+x)^{1/x}]^2 = e^2$.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Preguntas -->
+    <div id="question-modal" class="fixed inset-0 z-50 hidden modal-overlay flex justify-center items-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 opacity-0 transition-all duration-300" id="modal-container">
+            
+            <!-- Cabecera Modal -->
+            <div class="px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <h3 id="q-title" class="font-bold text-xl text-slate-800">Desafío Matemático</h3>
+                <span id="q-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700 uppercase tracking-wide">
+                    Categoría
+                </span>
+            </div>
+
+            <!-- Cuerpo Modal -->
+            <div class="p-8">
+                <div class="bg-slate-50 border border-slate-200 p-5 rounded-xl mb-6 text-slate-700 font-serif text-lg leading-relaxed shadow-inner" id="q-text">
+                    <!-- Contenido insertado por JS -->
+                </div>
+
+                <div class="space-y-3" id="q-options">
+                    <!-- Botones de opción insertados por JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificaciones Flotantes (Toast) -->
+    <div id="toast" class="fixed top-5 left-1/2 transform -translate-x-1/2 z-[100] toast-popup flex items-center bg-white px-6 py-4 rounded-xl shadow-lg border border-slate-100 min-w-[300px]">
+        <div id="toast-icon-bg" class="w-10 h-10 rounded-full flex justify-center items-center mr-4 flex-shrink-0">
+            <i id="toast-icon" class="text-xl text-white"></i>
+        </div>
+        <div>
+            <h4 id="toast-title" class="font-bold text-slate-800">Título</h4>
+            <p id="toast-msg" class="text-sm text-slate-500">Mensaje</p>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DATOS DEL JUEGO ---
+        const TOTAL_CELLS = 50;
+        const NUM_PLAYERS = 3;
+        let playerPositions = [1, 1, 1];
+        let currentPlayer = 0; // Índices: 0, 1, 2
+        let isMoving = false;
+
+        // Base de datos (8 Escaleras, 8 Serpientes)
+        const gameData = {
+            // LADDERS (ESCALERAS)
+            5: { 
+                type: 'ladder', target: 15, category: 'Análisis Teórico', theme: 'ladder',
+                title: 'Casilla 05: Fundamentos [0/0]',
+                text: 'Al evaluar \\( \\lim_{x \\to 2} \\frac{x^2+x-6}{x^2-3x+2} \\) obtenemos una indeterminación \\( \\frac{0}{0} \\). Según las reglas de la unidad V-4, ¿cuál es el procedimiento analítico principal a aplicar?',
+                options: [
+                    { text: 'A) Racionalizar los radicales multiplicando por el conjugado.', isCorrect: false },
+                    { text: 'B) Factorizar las expresiones desarrolladas para poder simplificar los factores iguales.', isCorrect: true },
+                    { text: 'C) Dividir todo entre la potencia de mayor grado que es \\( x^2 \\).', isCorrect: false },
+                    { text: 'D) Declarar que el límite no existe y la operación termina.', isCorrect: false }
+                ]
+            },
+            8: {
+                type: 'ladder', target: 20, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 08: Factorización Clásica',
+                text: 'Resuelve el siguiente límite factorizando (Ej 5-19 c):<br><br> \\( \\lim_{x \\to 3} \\frac{x^2-7x+12}{x^2-9} \\)',
+                options: [
+                    { text: 'A) \\( -\\frac{1}{6} \\)', isCorrect: true },
+                    { text: 'B) \\( 0 \\)', isCorrect: false },
+                    { text: 'C) \\( \\infty \\)', isCorrect: false },
+                    { text: 'D) \\( \\frac{1}{6} \\)', isCorrect: false }
+                ]
+            },
+            13: {
+                type: 'ladder', target: 25, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 13: Racionalización',
+                text: 'Calcula racionalizando el numerador (Ej 5-21 c):<br><br> \\( \\lim_{x \\to 5} \\frac{\\sqrt{x+4}-3}{x-5} \\)',
+                options: [
+                    { text: 'A) \\( \\frac{1}{6} \\)', isCorrect: true },
+                    { text: 'B) \\( 0 \\)', isCorrect: false },
+                    { text: 'C) \\( \\frac{1}{3} \\)', isCorrect: false },
+                    { text: 'D) \\( -\\frac{1}{6} \\)', isCorrect: false }
+                ]
+            },
+            18: {
+                type: 'ladder', target: 30, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 18: Escalera al Infinito',
+                text: 'Calcula analíticamente el siguiente límite al infinito (Ej 5-24 a):<br><br> \\( \\lim_{x \\to \\infty} \\frac{4x^2+5x+1}{7x^3+1} \\)',
+                options: [
+                    { text: 'A) Diverge a \\( \\infty \\)', isCorrect: false },
+                    { text: 'B) Converge a \\( \\frac{4}{7} \\)', isCorrect: false },
+                    { text: 'C) Converge a \\( 0 \\)', isCorrect: true },
+                    { text: 'D) Indeterminación permanente', isCorrect: false }
+                ]
+            },
+            21: {
+                type: 'ladder', target: 31, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 21: Producto Notable',
+                text: 'Resuelve desarrollando el cubo por producto notable y simplificando (Ej 5-20 b):<br><br> \\( \\lim_{x \\to 2} \\frac{(x-1)^3-1}{x-2} \\)',
+                options: [
+                    { text: 'A) \\( 3 \\)', isCorrect: true },
+                    { text: 'B) \\( 0 \\)', isCorrect: false },
+                    { text: 'C) \\( 1 \\)', isCorrect: false },
+                    { text: 'D) \\( \\infty \\)', isCorrect: false }
+                ]
+            },
+            28: {
+                type: 'ladder', target: 38, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 28: Cambio de Variable',
+                text: 'Aplica un cambio de variable (Ej 5-22 c) donde \\( u^6 = 1+x \\) para resolver:<br><br> \\( \\lim_{x \\to 0} \\frac{\\sqrt{1+x}-1}{\\sqrt[3]{1+x}-1} \\)',
+                options: [
+                    { text: 'A) \\( 1 \\)', isCorrect: false },
+                    { text: 'B) \\( \\frac{3}{2} \\)', isCorrect: true },
+                    { text: 'C) \\( 0 \\)', isCorrect: false },
+                    { text: 'D) \\( \\frac{2}{3} \\)', isCorrect: false }
+                ]
+            },
+            33: {
+                type: 'ladder', target: 45, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 33: Ascenso Exponencial',
+                text: 'Utilizando el Teorema T5-8 (donde \\( \\lim_{u \\to 0} (1+u)^{1/u} = e \\)), calcula mediante reordenamiento de exponentes el valor exacto de (Ej 5-27 a):<br><br> \\( \\lim_{x \\to 0} (1+3x)^{1/x} \\)',
+                options: [
+                    { text: 'A) \\( e \\)', isCorrect: false },
+                    { text: 'B) \\( e^3 \\)', isCorrect: true },
+                    { text: 'C) \\( 3e \\)', isCorrect: false },
+                    { text: 'D) No tiene solución real.', isCorrect: false }
+                ]
+            },
+            38: {
+                type: 'ladder', target: 48, category: 'Reto Práctico', theme: 'ladder',
+                title: 'Casilla 38: Teorema Exponencial',
+                text: 'Aplicando el teorema \\( \\lim_{x \\to 0} (1+x)^{1/x} = e \\), encuentra la respuesta de (Ej 5-27 b):<br><br> \\( \\lim_{x \\to 0} (1+8x)^{\\frac{1}{4x}} \\)',
+                options: [
+                    { text: 'A) \\( e^2 \\)', isCorrect: true },
+                    { text: 'B) \\( e^4 \\)', isCorrect: false },
+                    { text: 'C) \\( e^8 \\)', isCorrect: false },
+                    { text: 'D) \\( e^{1/2} \\)', isCorrect: false }
+                ]
+            },
+
+            // SNAKES (SERPIENTES)
+            12: {
+                type: 'snake', target: 3, category: 'Verificación de Errores', theme: 'snake',
+                title: 'Casilla 12: Trampa Algebraica',
+                text: 'Un estudiante usó IA para resolver \\( \\lim_{x \\to 0} \\frac{(1+x)^2 - 1}{x} \\) y obtuvo esto:<br><br><div class="bg-red-50 text-red-800 p-3 rounded-lg text-sm my-2 border border-red-200">"Paso 1: Desarrollo el binomio \\( (1+x)^2 = 1^2 + x^2 \\).<br>Paso 2: Resto 1 y queda \\( x^2 \\).<br>Paso 3: Simplifico con la x, resultando en 0."</div>¿Está Bien o Mal resuelto y por qué?',
+                options: [
+                    { text: 'A) Bien resuelto. Aplicó la ley distributiva correctamente.', isCorrect: false },
+                    { text: 'B) Mal resuelto. Olvidó el doble producto (\\( 2x \\)) al desarrollar el binomio. El límite correcto da 2.', isCorrect: true },
+                    { text: 'C) Mal resuelto. Debió aplicar factor común desde el principio.', isCorrect: false },
+                    { text: 'D) Bien resuelto. Evaluar en cero siempre anula la ecuación.', isCorrect: false }
+                ]
+            },
+            16: {
+                type: 'snake', target: 6, category: 'Verificación de Errores', theme: 'snake',
+                title: 'Casilla 16: Ilusión de Radicales',
+                text: 'En el límite \\( \\lim_{x \\to 1} \\frac{1-x}{1-\\sqrt{x}} \\), alguien afirma que no se puede hacer nada y el límite es 0. Evalúa:',
+                options: [
+                    { text: 'A) Correcto, el límite da cero.', isCorrect: false },
+                    { text: 'B) Incorrecto. Se debe racionalizar multiplicando por su conjugado \\( (1+\\sqrt{x}) \\). El límite es 2.', isCorrect: true },
+                    { text: 'C) Incorrecto. Por ser diferencia de signos da -1.', isCorrect: false },
+                    { text: 'D) Correcto, \\( 0/0 \\) siempre es 0.', isCorrect: false }
+                ]
+            },
+            24: {
+                type: 'snake', target: 10, category: 'Reflexión de Conceptos', theme: 'snake',
+                title: 'Casilla 24: Abismo Infinito',
+                text: 'Para resolver indeterminaciones \\( \\frac{\\infty}{\\infty} \\), el documento indica dividir el numerador y el denominador entre la potencia de mayor grado. Reflexionando, ¿cuál es el objetivo matemático de esta técnica?',
+                options: [
+                    { text: 'A) Forzar la aparición de expresiones tipo \\( k/\\infty \\), cuyo resultado es igual a cero, rompiendo así la indeterminación.', isCorrect: true },
+                    { text: 'B) Convertir todas las variables x en números enteros para eliminarlas.', isCorrect: false },
+                    { text: 'C) Demostrar que el infinito del numerador siempre es más grande.', isCorrect: false },
+                    { text: 'D) Reducir el grado del polinomio para aplicar Ruffini.', isCorrect: false }
+                ]
+            },
+            35: {
+                type: 'snake', target: 14, category: 'Análisis Teórico', theme: 'snake',
+                title: 'Casilla 35: Distribución al Infinito',
+                text: 'Al resolver \\( \\lim_{x \\to \\infty} \\frac{(2x+3)^5(4x+1)^3}{(7x+2)^8} \\), dividimos todo entre \\( x^8 \\). ¿Cómo se introduce esa variable en el factor \\( (2x+3)^5 \\)?',
+                options: [
+                    { text: 'A) Como \\( x^8 \\) directamente.', isCorrect: false },
+                    { text: 'B) Como \\( x \\), porque la x está elevada a 5 fuera del paréntesis, consumiendo 5 grados de los 8 totales.', isCorrect: true },
+                    { text: 'C) No se introduce, se multiplica todo el paréntesis.', isCorrect: false },
+                    { text: 'D) Como \\( \\sqrt[5]{x} \\).', isCorrect: false }
+                ]
+            },
+            39: {
+                type: 'snake', target: 17, category: 'Verificación de Errores', theme: 'snake',
+                title: 'Casilla 39: Trampa de Grados',
+                text: 'Un compañero afirma que en \\( \\lim_{x \\to \\infty} \\frac{\\sqrt[3]{x^2+1}}{x+1} \\) el resultado es 1 porque "los grados mayores son x y se dividen dando 1". ¿Es correcto?',
+                options: [
+                    { text: 'A) Verdadero, las constantes se ignoran.', isCorrect: false },
+                    { text: 'B) Falso. La potencia de mayor grado arriba es \\( x^{2/3} \\). Al dividir todo entre x (mayor absoluto), el numerador da 0. El límite es 0.', isCorrect: true },
+                    { text: 'C) Falso, la respuesta es infinito.', isCorrect: false },
+                    { text: 'D) Verdadero, los coeficientes principales son 1/1.', isCorrect: false }
+                ]
+            },
+            42: {
+                type: 'snake', target: 22, category: 'Verificación de Errores', theme: 'snake',
+                title: 'Casilla 42: Trampa de Radicales',
+                text: 'Al resolver \\( \\lim_{x \\to \\infty} (\\sqrt{x+1} - \\sqrt{x}) \\), un equipo afirma: "El resultado es 1, porque las x se cancelan al restarse". Basándote en el método formal, evalúa esto:',
+                options: [
+                    { text: 'A) La afirmación es correcta. Propiedad lineal de límites.', isCorrect: false },
+                    { text: 'B) Es incorrecta. Es una indeterminación \\( \\infty - \\infty \\) y exige racionalización multiplicando por el conjugado.', isCorrect: true },
+                    { text: 'C) Es incorrecta. Toda resta de infinitos da infinito negativo siempre.', isCorrect: false },
+                    { text: 'D) Es correcta algebraicamente, pero faltó el paso de Ruffini.', isCorrect: false }
+                ]
+            },
+            47: {
+                type: 'snake', target: 26, category: 'Verificación de Errores', theme: 'snake',
+                title: 'Casilla 47: Falacia de Resta',
+                text: 'Al ver el límite \\( \\lim_{x \\to 1} (\\frac{1}{x-1} - \\frac{2}{x^2-1}) \\), un estudiante argumenta: "La respuesta es 0, porque infinito menos infinito da cero".',
+                options: [
+                    { text: 'A) Verdadero, es un axioma matemático universal.', isCorrect: false },
+                    { text: 'B) Falso. Se deben agrupar términos mediante suma de fracciones algebraicas (factorizando). La respuesta es 1/2.', isCorrect: true },
+                    { text: 'C) Falso. La respuesta siempre es infinito positivo.', isCorrect: false },
+                    { text: 'D) Verdadero en algebra básica, falso en cálculo.', isCorrect: false }
+                ]
+            },
+            49: {
+                type: 'snake', target: 11, category: 'Análisis Teórico', theme: 'snake',
+                title: 'Casilla 49: El Número Natural',
+                text: 'Para el límite \\( \\lim_{x \\to 0} (1+x)^{2/x} \\), ¿cuál es el paso algebraico clave para aplicar el Teorema T5-8 (número e)?',
+                options: [
+                    { text: 'A) Reordenar el exponente como el cuadrado de la función, es decir: \\( [ (1+x)^{1/x} ]^2 \\) para obtener \\( e^2 \\).', isCorrect: true },
+                    { text: 'B) Multiplicar la base por 2.', isCorrect: false },
+                    { text: 'C) Bajar el exponente multiplicando al logaritmo natural.', isCorrect: false },
+                    { text: 'D) Evaluar directamente en 0 para obtener \\( 1^\\infty = 1 \\).', isCorrect: false }
+                ]
+            }
+        };
+
+        // --- 2. GENERACIÓN DEL TABLERO ---
+        function initBoard() {
+            const grid = document.getElementById('board-grid');
+            grid.innerHTML = '';
+            
+            // Layout estilo serpiente (Boustrophedon)
+            for (let row = 4; row >= 0; row--) {
+                for (let col = 0; col < 10; col++) {
+                    let cellNum = (row % 2 !== 0) 
+                        ? (row * 10) + 10 - col 
+                        : (row * 10) + col + 1;
+
+                    let div = document.createElement('div');
+                    div.className = `board-cell ${cellNum % 2 === 0 ? 'cell-even' : 'cell-odd'}`;
+                    div.id = `cell-${cellNum}`;
+                    
+                    let content = `<span>${cellNum}</span>`;
+
+                    if (gameData[cellNum]) {
+                        const isLadder = gameData[cellNum].type === 'ladder';
+                        div.classList.remove('cell-even', 'cell-odd');
+                        div.classList.add(isLadder ? 'cell-ladder' : 'cell-snake');
+                        
+                        const emoji = isLadder ? '🪜' : '🐍';
+                        const textInfo = isLadder ? `Sube a ${gameData[cellNum].target}` : `Cae a ${gameData[cellNum].target}`;
+                        
+                        content += `
+                            <div class="icon-special">${emoji}</div>
+                            <div class="cell-indicator">${textInfo}</div>
+                        `;
+                    }
+
+                    div.innerHTML = content;
+                    grid.appendChild(div);
+                }
+            }
+            
+            // Añadir las fichas al DOM
+            for (let i = 0; i < NUM_PLAYERS; i++) {
+                const token = document.createElement('div');
+                token.id = `player-token-${i}`;
+                token.className = `player-token player-${i + 1}`;
+                token.innerHTML = `<i class="ph-bold ph-user"></i>`;
+                grid.appendChild(token);
+            }
+            
+            setTimeout(() => {
+                for (let i = 0; i < NUM_PLAYERS; i++) {
+                    moveTokenTo(i, 1);
+                }
+            }, 100);
+        }
+
+        function moveTokenTo(playerIndex, position) {
+            playerPositions[playerIndex] = position;
+            
+            if (playerIndex === currentPlayer) {
+                document.getElementById('position-display').innerText = position;
+            }
+            
+            const token = document.getElementById(`player-token-${playerIndex}`);
+            const targetCell = document.getElementById(`cell-${position}`);
+            const grid = document.getElementById('board-grid');
+            
+            if (targetCell && grid) {
+                const targetRect = targetCell.getBoundingClientRect();
+                const gridRect = grid.getBoundingClientRect();
+                
+                // Offsets para que las 3 fichas no se encimen completamente al estar en la misma casilla
+                const offsets = [
+                    { dx: -10, dy: -10 },
+                    { dx: 10, dy: -10 },
+                    { dx: 0, dy: 10 }
+                ];
+                
+                const x = (targetRect.left - gridRect.left) + (targetRect.width / 2) + offsets[playerIndex].dx;
+                const y = (targetRect.top - gridRect.top) + (targetRect.height / 2) + offsets[playerIndex].dy;
+
+                token.style.left = `${x}px`;
+                token.style.top = `${y}px`;
+            }
+        }
+
+        // Recalcular posición si el usuario cambia el tamaño de la ventana
+        window.addEventListener('resize', () => {
+            for(let i=0; i < NUM_PLAYERS; i++) {
+                moveTokenTo(i, playerPositions[i]);
+            }
+        });
+
+        // --- 3. LÓGICA DE DADOS Y MOVIMIENTO ---
+        function rollDice() {
+            if (isMoving || playerPositions[currentPlayer] >= TOTAL_CELLS) return;
+            isMoving = true;
+
+            const btn = document.getElementById('btn-roll');
+            const dice = document.getElementById('dice-element');
+            btn.disabled = true;
+            
+            // Animación de girar
+            dice.classList.add('rolling');
+            dice.innerText = '🎲';
+
+            setTimeout(() => {
+                dice.classList.remove('rolling');
+                const rollValue = Math.floor(Math.random() * 6) + 1;
+                dice.innerText = rollValue;
+                
+                let targetPos = playerPositions[currentPlayer] + rollValue;
+                if (targetPos > TOTAL_CELLS) targetPos = TOTAL_CELLS;
+
+                animateMovement(playerPositions[currentPlayer], targetPos, currentPlayer);
+            }, 800);
+        }
+
+        function animateMovement(start, end, playerIndex) {
+            let current = start;
+            
+            const interval = setInterval(() => {
+                if (current < end) {
+                    current++;
+                    moveTokenTo(playerIndex, current);
+                } else {
+                    clearInterval(interval);
+                    handleCellEvent(current, playerIndex);
+                }
+            }, 300); // Salto casilla por casilla
+        }
+
+        // --- 4. SISTEMA DE PREGUNTAS (MODAL) ---
+        let activeQuestion = null;
+
+        function handleCellEvent(pos, playerIndex) {
+            if (pos === TOTAL_CELLS) {
+                showToast('¡Felicidades!', `El Jugador ${playerIndex + 1} ha completado el juego.`, 'success');
+                isMoving = false;
+                return;
+            }
+
+            if (gameData[pos]) {
+                activeQuestion = gameData[pos];
+                openQuestionModal();
+            } else {
+                nextTurn();
+            }
+        }
+
+        function openQuestionModal() {
+            const modal = document.getElementById('question-modal');
+            const container = document.getElementById('modal-container');
+            
+            document.getElementById('q-title').innerText = activeQuestion.title;
+            document.getElementById('q-text').innerHTML = activeQuestion.text;
+            
+            // Colores del Badge
+            const badge = document.getElementById('q-badge');
+            badge.innerText = activeQuestion.category;
+            if (activeQuestion.type === 'ladder') {
+                badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 uppercase tracking-wide';
+            } else {
+                badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-red-100 text-red-800 uppercase tracking-wide';
+            }
+
+            // Generar Opciones
+            const optionsDiv = document.getElementById('q-options');
+            optionsDiv.innerHTML = '';
+            
+            activeQuestion.options.forEach((opt) => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-option w-full text-left p-4 rounded-xl bg-white border border-slate-200 text-slate-700 font-medium focus:outline-none';
+                // Renderizamos la matemática en el botón
+                btn.innerHTML = `<span>${opt.text}</span>`;
+                btn.onclick = () => checkAnswer(opt.isCorrect);
+                optionsDiv.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+            // Animar entrada
+            setTimeout(() => {
+                container.classList.remove('scale-95', 'opacity-0');
+                container.classList.add('scale-100', 'opacity-100');
+            }, 10);
+            
+            // MathJax Render
+            MathJax.typesetPromise([modal]).catch(err => console.error(err));
+        }
+
+        function checkAnswer(isCorrect) {
+            const modal = document.getElementById('question-modal');
+            const container = document.getElementById('modal-container');
+            
+            // Animación de salida modal
+            container.classList.remove('scale-100', 'opacity-100');
+            container.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+
+            if (activeQuestion.type === 'ladder') {
+                if (isCorrect) {
+                    showToast('¡Correcto!', 'Sube por la escalera a la siguiente sección.', 'success');
+                    setTimeout(() => {
+                        moveTokenTo(currentPlayer, activeQuestion.target);
+                        nextTurn();
+                    }, 1200);
+                } else {
+                    showToast('Incorrecto', 'Pierdes la oportunidad de subir. Quédate aquí.', 'error');
+                    nextTurn();
+                }
+            } else { // Snake
+                if (isCorrect) {
+                    showToast('¡Salvado!', 'Resolviste el problema y evitas caer por la serpiente.', 'success');
+                    nextTurn();
+                } else {
+                    showToast('Incorrecto', 'La serpiente te obliga a retroceder.', 'error');
+                    setTimeout(() => {
+                        moveTokenTo(currentPlayer, activeQuestion.target);
+                        nextTurn();
+                    }, 1200);
+                }
+            }
+        }
+
+        function nextTurn() {
+            // Pasar al siguiente jugador cíclicamente
+            currentPlayer = (currentPlayer + 1) % NUM_PLAYERS;
+            
+            // Si el siguiente jugador ya ganó, saltar su turno (termina si todos ganan)
+            if (playerPositions[currentPlayer] >= TOTAL_CELLS) {
+                let allFinished = true;
+                for (let i = 0; i < NUM_PLAYERS; i++) {
+                    if (playerPositions[i] < TOTAL_CELLS) allFinished = false;
+                }
+                if (allFinished) return;
+                
+                currentPlayer = (currentPlayer + 1) % NUM_PLAYERS; // Saltar
+            }
+
+            // Actualizar la interfaz (colores de UI según el jugador)
+            const turnIndicator = document.getElementById('turn-indicator');
+            const icon = document.getElementById('current-player-icon');
+            const colors = ['text-blue-400', 'text-amber-500', 'text-emerald-400']; // Azul, Naranja, Verde
+            
+            turnIndicator.innerText = `Turno: Jugador ${currentPlayer + 1}`;
+            turnIndicator.className = `text-sm font-bold uppercase tracking-wide ${colors[currentPlayer]}`;
+            icon.className = `ph-fill ph-map-pin text-3xl drop-shadow-md ${colors[currentPlayer]}`;
+            
+            document.getElementById('position-display').innerText = playerPositions[currentPlayer];
+            document.getElementById('dice-element').innerText = '🎲';
+            
+            unlockGame();
+        }
+
+        function unlockGame() {
+            isMoving = false;
+            document.getElementById('btn-roll').disabled = false;
+        }
+
+        // --- 5. UI COMPONENTS ---
+        function showToast(title, msg, type) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-title').innerText = title;
+            document.getElementById('toast-msg').innerText = msg;
+            
+            const iconBg = document.getElementById('toast-icon-bg');
+            const icon = document.getElementById('toast-icon');
+
+            if (type === 'success') {
+                iconBg.className = 'w-10 h-10 rounded-full flex justify-center items-center mr-4 flex-shrink-0 bg-brand-ladder shadow-lg shadow-emerald-200';
+                icon.className = 'ph-bold ph-check text-xl text-white';
+            } else {
+                iconBg.className = 'w-10 h-10 rounded-full flex justify-center items-center mr-4 flex-shrink-0 bg-brand-snake shadow-lg shadow-red-200';
+                icon.className = 'ph-bold ph-x text-xl text-white';
+            }
+
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function toggleGuide() {
+            const content = document.getElementById('guide-content');
+            const icon = document.getElementById('guide-icon');
+            
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            } else {
+                content.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            }
+        }
+
+        // Inicializar
+        window.onload = () => {
+            initBoard();
+        };
+    </script>
+</body>
+</html>
